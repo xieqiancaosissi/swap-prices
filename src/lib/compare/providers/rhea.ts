@@ -23,6 +23,19 @@ function tokenId(ref: QuoteRequest["route"]["from"]): string {
 }
 
 /**
+ * What the x.rhea.finance trade page sends in its default "fast" mode, so this
+ * column shows the price a user sees there. The cross-chain timeout caps how
+ * long the API waits for its routers: slower ones (rift) drop out past it.
+ */
+const TRADE_PAGE_DEFAULTS = {
+  enableDestinationSwap: true,
+  referral: "rhea_crosschain_swap",
+  quoteWaitingTimeMs: 1500,
+  sameChainTimeoutMs: 500,
+  crossChainTimeoutMs: 1500,
+};
+
+/**
  * Quoted from the BROWSER, not the server: api.rhea.finance's Cloudflare
  * 403s datacenter egress (Vercel) regardless of headers, but its CORS is
  * wide open and viewers' residential IPs pass fine. NEXT_PUBLIC_ inlines
@@ -35,7 +48,7 @@ export async function quoteRhea(req: QuoteRequest): Promise<ProviderQuote> {
   const { route, amountIn } = req;
   const { ok, status, body, curl, latencyMs } = await throttled("rhea", 300, () =>
     fetchJson(
-      "https://api.rhea.finance/api/swap/quote",
+      "https://api.rhea.finance/crosschain/swap/quote",
       {
         method: "POST",
         headers: {
@@ -57,6 +70,7 @@ export async function quoteRhea(req: QuoteRequest): Promise<ProviderQuote> {
           slippage: 100, // 1%
           sender: addressFor(route.from.chain),
           recipient: addressFor(route.to.chain),
+          ...TRADE_PAGE_DEFAULTS,
         }),
       },
     ),
@@ -70,7 +84,8 @@ export async function quoteRhea(req: QuoteRequest): Promise<ProviderQuote> {
         amountOut?: string;
         estimatedOut?: string;
         router?: string;
-        timeEstimate?: number;
+        /** null when the router gives no estimate (e.g. rift) */
+        timeEstimate?: number | null;
       };
     };
   } | null;
@@ -96,7 +111,7 @@ export async function quoteRhea(req: QuoteRequest): Promise<ProviderQuote> {
     status: "ok",
     amountOut,
     amountOutHuman: fromBaseUnits(amountOut, tokenOf(route.to).decimals),
-    durationSec: best.timeEstimate,
+    durationSec: best.timeEstimate ?? undefined,
     routeName: best.router,
     curl,
     latencyMs,
