@@ -53,7 +53,7 @@ export interface ProviderQuote {
   error?: string;
   /** how long the quote request itself took, in ms (our measured round-trip) */
   latencyMs?: number;
-  /** copy-paste-runnable curl reproducing this call (real keys included) */
+  /** curl reproducing this call; credentials are replaced with REDACTED */
   curl?: string;
 }
 

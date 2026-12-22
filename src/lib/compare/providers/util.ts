@@ -20,13 +20,30 @@ export function throttled<T>(key: string, minGapMs: number, fn: () => Promise<T>
   });
 }
 
-/** reproduce a fetch call as a copy-paste-runnable curl (real keys included) */
+const REDACTED = "REDACTED";
+/** header names that carry a credential (x-api-key, x-lifi-api-key, Authorization, …) */
+const SECRET_HEADER = /authorization|api[-_]?key|token|secret/i;
+/** whole query-param names only, so fromToken / tokenIn / inputToken stay intact */
+const SECRET_QUERY = /([?&](?:api[-_]?key|key|access[-_]?token|token|secret)=)[^&#]*/gi;
+
+function redactHeader(name: string, value: string): string {
+  if (!SECRET_HEADER.test(name)) return value;
+  // keep "Bearer" so the curl still shows what kind of credential goes there
+  const scheme = /authorization/i.test(name) ? /^(\w+)\s+\S/.exec(value)?.[1] : undefined;
+  return scheme ? `${scheme} ${REDACTED}` : REDACTED;
+}
+
+/**
+ * Reproduce a fetch call as a copy-paste curl. This string is sent to the
+ * browser (the /api/compare response, the copy button), so credentials are
+ * replaced with REDACTED here, the one place every provider's curl is built.
+ */
 export function buildCurl(url: string, init: RequestInit): string {
-  const parts = [`curl '${url}'`];
+  const parts = [`curl '${url.replace(SECRET_QUERY, `$1${REDACTED}`)}'`];
   if (init.method && init.method !== "GET") parts.push(`-X ${init.method}`);
   const headers = (init.headers as Record<string, string>) ?? {};
   for (const [k, v] of Object.entries(headers)) {
-    parts.push(`-H '${k}: ${v}'`);
+    parts.push(`-H '${k}: ${redactHeader(k, v)}'`);
   }
   if (init.body) parts.push(`-d '${String(init.body)}'`);
   return parts.join(" ");
