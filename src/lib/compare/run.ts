@@ -19,8 +19,8 @@ export const PROVIDERS: Record<ProviderKey, (req: QuoteRequest) => Promise<Provi
 export const PROVIDER_ORDER: ProviderKey[] = [
   "rhea",
   "lifi",
-  "swapkit",
-  "rango",
+  // "swapkit" and "rango" are disabled for now (adapters kept in providers/):
+  // re-add them here and to ALL_COLS in pages/index.tsx to bring them back
   "bungee",
   "kyber",
 ];
